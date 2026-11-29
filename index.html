@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A personalized interactive surprise experience crafted with starlight and warmth." />
+  <title>For Someone Truly Special ✨</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Subtle pointer glow (desktop) -->
+  <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+  <!-- Celebratory particle burst canvas for Final Surprise -->
+  <canvas id="celebrationCanvas" aria-hidden="true"></canvas>
+
+  <!-- Top Progress Bar -->
+  <div class="scroll-progress" aria-hidden="true">
+    <div class="scroll-progress__bar" id="scrollProgressBar"></div>
+  </div>
+
+  <!-- Minimal Floating Audio Toggle -->
+  <header class="floating-hud">
+    <button
+      type="button"
+      class="sound-toggle"
+      id="soundToggle"
+      aria-pressed="false"
+      aria-label="Toggle sound effects"
+    >
+      <span class="sound-toggle__icon" id="soundIcon" aria-hidden="true">🔇</span>
+      <span class="sound-toggle__label" id="soundLabel">Sound Off</span>
+    </button>
+  </header>
+
+  <!-- Right-side Section Indicator Dots -->
+  <nav class="section-dots" aria-label="Story sections">
+    <a href="#reveal" class="section-dot is-active" data-section="reveal" title="Portrait">
+      <span class="section-dot__tooltip">Portrait</span>
+    </a>
+    <a href="#message" class="section-dot" data-section="message" title="Note">
+      <span class="section-dot__tooltip">Note</span>
+    </a>
+    <a href="#night-sky" class="section-dot" data-section="night-sky" title="Night Sky">
+      <span class="section-dot__tooltip">Night Sky</span>
+    </a>
+    <a href="#surprise" class="section-dot" data-section="surprise" title="Surprise">
+      <span class="section-dot__tooltip">Surprise</span>
+    </a>
+  </nav>
+
+  <main>
+    <!-- =========================================================
+         SECTION 1: DOT-MATRIX PORTRAIT HERO (MAIN ATTRACTION)
+    ========================================================== -->
+    <section id="reveal" class="section section--reveal" data-section="reveal">
+      <div class="ambient-orb ambient-orb--terracotta" aria-hidden="true"></div>
+      <div class="ambient-orb ambient-orb--gold" aria-hidden="true"></div>
+
+      <div class="container reveal-layout">
+        <div class="reveal-header is-visible" data-animate>
+          <h1 class="hero-title" id="revealHeading">
+            Every Dot Holds <span class="text-gradient">Your Smile</span>
+          </h1>
+        </div>
+
+        <div class="portrait-stage is-visible" data-animate>
+          <!-- Clean glowing portrait frame calibrated to exact 557x1024 aspect ratio -->
+          <div class="portrait-card" id="portraitCard">
+            <div class="portrait-card__halo" aria-hidden="true"></div>
+
+            <div class="portrait-frame" id="portraitFrame">
+              <!-- Friend's photo as local pixel source -->
+              <img
+                src="assets/friend-photo.jpg"
+                alt="Dot-matrix portrait of my special friend smiling warmly"
+                class="portrait-img"
+                id="portraitImg"
+              />
+
+              <!-- High-definition Dot-Matrix Portrait Canvas -->
+              <canvas id="pixelRevealCanvas" class="portrait-canvas"></canvas>
+
+              <!-- Subtle glass reflection sheen -->
+              <div class="portrait-sheen" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="portrait-controls">
+            <button type="button" class="btn-ghost" id="replayPixelsBtn">
+              <span aria-hidden="true">✦</span> Replay
+            </button>
+            <a href="#message" class="scroll-cue">
+              <span>Scroll down</span>
+              <span class="scroll-cue__arrow" aria-hidden="true">↓</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 2: SPECIAL MESSAGE
+    ========================================================== -->
+    <section id="message" class="section section--message" data-section="message">
+      <canvas id="emberCanvas" class="bg-canvas" aria-hidden="true"></canvas>
+
+      <div class="container message-container">
+        <div class="section-head" data-animate>
+          <h2 class="section-title">A Little Note For You</h2>
+        </div>
+
+        <article class="letter-card" data-animate>
+          <div class="letter-card__accent" aria-hidden="true"></div>
+
+          <div class="letter-card__header">
+            <span class="letter-salutation" id="letterSalutation">Hey there,</span>
+          </div>
+
+          <div class="letter-body" id="letterBody" aria-live="polite">
+            <p class="letter-typed" id="letterTyped"></p>
+            <span class="letter-caret" id="letterCaret" aria-hidden="true"></span>
+          </div>
+
+          <div class="letter-card__footer">
+            <span class="letter-signoff" id="letterSignoff">— Always cheering for your smile</span>
+            <button type="button" class="btn-ghost btn-ghost--sm" id="replayLetterBtn">
+              ↻ Replay
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 3: MAGICAL NIGHT SKY
+    ========================================================== -->
+    <section id="night-sky" class="section section--night" data-section="night-sky">
+      <!-- Interactive Starfield & Shooting Stars Canvas -->
+      <canvas id="nightSkyCanvas" class="bg-canvas" aria-hidden="true"></canvas>
+
+      <!-- Glowing Moon + Halo -->
+      <div class="moon-scene" id="moonScene" aria-hidden="true">
+        <div class="moon-halo moon-halo--outer"></div>
+        <div class="moon-halo moon-halo--inner"></div>
+        <div class="moon-disc">
+          <span class="moon-crater moon-crater--1"></span>
+          <span class="moon-crater moon-crater--2"></span>
+          <span class="moon-crater moon-crater--3"></span>
+        </div>
+      </div>
+
+      <!-- Drifting Soft Clouds -->
+      <div class="clouds-layer" aria-hidden="true">
+        <div class="cloud cloud--1"></div>
+        <div class="cloud cloud--2"></div>
+        <div class="cloud cloud--3"></div>
+        <div class="cloud cloud--4"></div>
+      </div>
+
+      <!-- Floating Fireflies / Light Particles -->
+      <div class="fireflies" id="firefliesContainer" aria-hidden="true"></div>
+
+      <div class="container night-content">
+        <div class="night-glass" data-animate>
+          <h2 class="section-title section-title--sky">
+            Even The Stars Envied Your Light
+          </h2>
+          <p class="night-quote" id="nightQuote">
+            "Some people enter your life quietly and suddenly become the brightest constellation in your sky — turning ordinary evenings into memories worth keeping forever."
+          </p>
+
+          <div class="night-interactive">
+            <button type="button" class="btn-starlight" id="shootingStarBtn">
+              <span>🌠</span> Make a Wish
+            </button>
+            <p class="night-hint">
+              Click anywhere in the sky (<span id="wishCount">0</span> wishes)
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SECTION 4: FINAL SURPRISE
+    ========================================================== -->
+    <section id="surprise" class="section section--surprise" data-section="surprise">
+      <div class="ambient-orb ambient-orb--surprise" aria-hidden="true"></div>
+
+      <div class="container surprise-container">
+        <div class="surprise-intro" id="surprisePromptBox" data-animate>
+          <h2 class="section-title">One Last Surprise</h2>
+          <p class="surprise-lead">
+            There is one more message waiting right behind this button.
+          </p>
+
+          <button type="button" class="btn-surprise" id="revealSurpriseBtn">
+            <span class="btn-surprise__ring" aria-hidden="true"></span>
+            <span class="btn-surprise__label">Open Your Surprise 🎁</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       FULL-SCREEN WHITE-THEMED SURPRISE OVERLAY
+  ========================================================== -->
+  <div
+    class="white-surprise"
+    id="whiteSurpriseOverlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="whiteSurpriseTitle"
+    hidden
+  >
+    <!-- Premium Animated Background Canvas -->
+    <canvas id="horseDotBgCanvas" class="white-surprise__horse-canvas" aria-hidden="true"></canvas>
+
+    <div class="white-surprise__petals" id="whitePetalsLayer" aria-hidden="true"></div>
+
+    <button
+      type="button"
+      class="white-surprise__close"
+      id="closeWhiteSurpriseBtn"
+      aria-label="Close surprise"
+    >
+      ✕
+    </button>
+
+    <div class="white-surprise__inner">
+      <div class="white-gallery">
+        <figure class="white-frame white-frame--left">
+          <div class="white-frame__media is-dot-mode">
+            <img
+              src="assets/friend-photo-2.jpg"
+              alt="Golden-hour portrait in floral cream dress"
+              class="white-frame__img white-frame__img--p2"
+              data-lightbox-src="assets/friend-photo-2.jpg"
+            />
+            <canvas class="white-frame__dot-canvas" id="whiteDotCanvas2" aria-hidden="true"></canvas>
+          </div>
+          <figcaption class="white-frame__cap">Golden Hour Grace ✨</figcaption>
+        </figure>
+
+        <figure class="white-frame white-frame--right">
+          <div class="white-frame__media is-dot-mode">
+            <img
+              src="assets/friend-photo-3.jpg"
+              alt="Soft white dreamy selfie"
+              class="white-frame__img white-frame__img--p3"
+              data-lightbox-src="assets/friend-photo-3.jpg"
+            />
+            <canvas class="white-frame__dot-canvas" id="whiteDotCanvas3" aria-hidden="true"></canvas>
+          </div>
+          <figcaption class="white-frame__cap">Pure White Vibe 🤍</figcaption>
+        </figure>
+      </div>
+
+      <div class="white-story">
+        <span class="white-story__pill">🤍 Pure White · Wild Grace</span>
+        <h2 class="white-story__title" id="whiteSurpriseTitle">
+          Pure Grace, Effortless Light
+        </h2>
+        <p class="white-story__text" id="whiteSurpriseText">
+          Just like white — calm, pure, and effortlessly timeless — you carry a spirit as free and graceful as a wild horse, bringing warmth wherever you go. Whether it’s your golden-hour confidence or your quiet, genuine smile, having a friend like you makes every ordinary day feel special.
+        </p>
+
+        <div class="white-story__actions">
+          <button type="button" class="btn-white-magic" id="sparkleBurstBtn">
+            ✨ Send Sparkles
+          </button>
+          <button type="button" class="btn-white-outline is-active" id="toggleWhiteDotsBtn">
+            📷 Original Photo
+          </button>
+          <button type="button" class="btn-white-outline" id="backToTopBtn">
+            ↑ Replay From Top
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Click-to-expand Full-Screen Photo Lightbox -->
+    <div class="white-lightbox" id="whiteLightbox" hidden>
+      <button type="button" class="white-lightbox__close" id="closeLightboxBtn" aria-label="Close photo">✕</button>
+      <img src="" alt="Expanded friend portrait" class="white-lightbox__img" id="whiteLightboxImg" />
+    </div>
+  </div>
+
+  <script src="assets/photo-data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
