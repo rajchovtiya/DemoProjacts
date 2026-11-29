@@ -1176,8 +1176,8 @@ function initFinalSurprise() {
     }
   }
 
-  const ensureCardDots = async () => {
-    if (cardDotsRendered) return;
+  const ensureCardDots = async (force = false) => {
+    if (cardDotsRendered && !force) return;
     cardDotsRendered = true;
     const img2 = document.querySelector(".white-frame__img--p2");
     const img3 = document.querySelector(".white-frame__img--p3");
@@ -1188,6 +1188,15 @@ function initFinalSurprise() {
       renderWhiteCardDots(c3, img3, window.__PHOTO3_DATA_URI__)
     ]);
   };
+
+  let overlayResizeTimer = null;
+  window.addEventListener("resize", () => {
+    if (!overlay || overlay.hidden || !cardDotsRendered) return;
+    clearTimeout(overlayResizeTimer);
+    overlayResizeTimer = setTimeout(() => {
+      ensureCardDots(true);
+    }, 180);
+  });
 
   // 3D mouse-tilt on each white photo frame
   const setupFrameTilt = () => {

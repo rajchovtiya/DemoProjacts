@@ -751,12 +751,11 @@ body.surprise-open .sound-toggle {
   100% { opacity: 1; transform: scale(1.03); }
 }
 
-/* Wider editorial portrait frame with clean laptop height fit (no distortion via cover-crop) */
+/* Wider editorial portrait frame with clean height fit (preserves exact 7:10 ratio) */
 .portrait-frame {
   position: relative;
-  width: min(90vw, 460px);
+  width: min(88vw, 460px, calc(72svh * 0.7));
   aspect-ratio: 7 / 10;
-  max-height: 72svh;
   border-radius: 18px;
   overflow: hidden;
   background: #0c0d14;
@@ -1712,21 +1711,73 @@ body.surprise-open .sound-toggle {
 }
 
 @media (max-width: 560px) {
-  .white-gallery {
-    flex-direction: column;
+  .white-surprise {
+    padding: 68px 14px 36px;
   }
 
-  .white-frame--left,
+  .white-surprise__close {
+    top: 12px;
+    left: 12px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .white-gallery {
+    flex-direction: row;
+    gap: 10px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .white-frame {
+    padding: 7px 7px 10px;
+    border-radius: 15px;
+  }
+
+  .white-frame--left {
+    transform: rotate(-2deg);
+  }
+
   .white-frame--right {
-    transform: rotate(0deg);
+    transform: rotate(2deg);
   }
 
   .white-frame__img--p2 {
-    width: min(72vw, 240px);
+    width: min(41vw, 175px);
   }
 
   .white-frame__img--p3 {
-    width: min(76vw, 260px);
+    width: min(43vw, 185px);
+  }
+
+  .white-frame__cap {
+    font-size: 0.76rem;
+    margin-top: 7px;
+  }
+
+  .white-story {
+    padding: 22px 18px;
+    border-radius: 22px;
+  }
+
+  .white-story__title {
+    font-size: 1.55rem;
+  }
+
+  .white-story__text {
+    font-size: 0.96rem;
+    line-height: 1.75;
+    margin-bottom: 22px;
+  }
+
+  .white-story__actions {
+    gap: 10px;
+  }
+
+  .btn-white-magic,
+  .btn-white-outline {
+    padding: 11px 18px;
+    font-size: 0.86rem;
   }
 }
 
@@ -1738,6 +1789,59 @@ body.surprise-open .sound-toggle {
     top: 12px;
     left: 12px;
     right: 12px;
+  }
+
+  .section--reveal {
+    padding: 62px 0 36px;
+  }
+
+  .reveal-header .hero-title {
+    font-size: clamp(1.55rem, 6.8vw, 2.1rem);
+  }
+
+  .portrait-card {
+    padding: 9px;
+    border-radius: 22px;
+  }
+
+  .portrait-frame {
+    width: min(88vw, 390px, calc(66svh * 0.7));
+    border-radius: 15px;
+  }
+
+  .section--message {
+    padding: 64px 0;
+  }
+
+  .letter-card {
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+
+  .letter-body {
+    font-size: 0.97rem;
+    line-height: 1.78;
+  }
+
+  .section--night {
+    padding: 108px 0 68px;
+  }
+
+  .moon-scene {
+    top: 24px;
+    right: 18px;
+    width: 78px;
+    height: 78px;
+  }
+
+  .night-glass {
+    padding: 24px 18px;
+    border-radius: 22px;
+  }
+
+  .btn-surprise {
+    padding: 14px 26px;
+    font-size: 0.98rem;
   }
 
   .brand-tag,
