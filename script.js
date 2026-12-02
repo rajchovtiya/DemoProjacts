@@ -280,9 +280,10 @@ function sampleImagePixels(imgEl, width, height, fallbackDataUri) {
 }
 
 /* ==========================================================================
-   SECTION 1: HIGH-DEFINITION DOT-MATRIX PORTRAIT
-   Builds a sharp, unmistakable halftone dot-matrix portrait directly from
-   assets/friend-photo.jpg (with data-URI fallback so file:// also works).
+   SECTION 1: FULL-SCREEN GSAP 3D DOT-SPHERE -> HORSE -> FRIEND PORTRAIT MORPH
+   1) Full-screen rotating 3D sphere of dots ("gol dot").
+   2) Smoothly morphs in full-screen 3D into ONLY the White Horse dot sculpture.
+   3) Smoothly morphs & settles into the Friend's Portrait card.
    ========================================================================== */
 class DotPortraitEngine {
   constructor() {
@@ -291,15 +292,20 @@ class DotPortraitEngine {
     this.img = document.getElementById("portraitImg");
     this.canvas = document.getElementById("pixelRevealCanvas");
     this.ctx = this.canvas ? this.canvas.getContext("2d") : null;
+    this.introCanvas = document.getElementById("fullScreenIntroCanvas");
+    this.introCtx = this.introCanvas ? this.introCanvas.getContext("2d") : null;
 
     this.dots = [];
     this.step = 4;
     this.width = 0;
     this.height = 0;
+    this.pW = 0;
     this.animating = false;
     this.rafId = null;
     this.rippleRaf = null;
-    this.pointer = { x: -999, y: -999, active: false };
+    this.timeline = null;
+    this.pointer = { x: -999, y: -999, nx: 0, ny: 0, active: false };
+    this.smoothPointer = { x: -999, y: -999, nx: 0, ny: 0 };
 
     this.setupTilt();
     this.setupPointerRipple();
@@ -307,49 +313,75 @@ class DotPortraitEngine {
   }
 
   setupTilt() {
-    if (!this.card || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    this.card.addEventListener("pointermove", (e) => {
-      const rect = this.card.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      this.card.style.transform = `rotateY(${nx * 7}deg) rotateX(${-ny * 7}deg)`;
-    });
-    this.card.addEventListener("pointerleave", () => {
-      this.card.style.transform = "rotateY(0deg) rotateX(0deg)";
-    });
+    // Full-screen canvas uses interactive pointer ripple across all dots
   }
 
   setupPointerRipple() {
     if (!this.canvas) return;
 
-    const scheduleRedraw = () => {
+    const tickSmooth = () => {
+      this.rippleRaf = null;
+      if (this.animating || this.dots.length === 0) return;
+
+      const targetX = this.pointer.active ? this.pointer.x : this.width * 0.5;
+      const targetY = this.pointer.active ? this.pointer.y : this.height * 0.5;
+      const targetNx = this.pointer.active ? this.pointer.nx : 0;
+      const targetNy = this.pointer.active ? this.pointer.ny : 0;
+
+      if (this.smoothPointer.x < -500) {
+        this.smoothPointer.x = targetX;
+        this.smoothPointer.y = targetY;
+      }
+
+      // Smooth exponential lerp for silky 60fps eye-gaze & ripple follow
+      this.smoothPointer.x += (targetX - this.smoothPointer.x) * 0.14;
+      this.smoothPointer.y += (targetY - this.smoothPointer.y) * 0.14;
+      this.smoothPointer.nx += (targetNx - this.smoothPointer.nx) * 0.12;
+      this.smoothPointer.ny += (targetNy - this.smoothPointer.ny) * 0.12;
+
+      this.drawStaticMatrix();
+
+      const settled =
+        Math.abs(targetX - this.smoothPointer.x) < 0.25 &&
+        Math.abs(targetY - this.smoothPointer.y) < 0.25 &&
+        Math.abs(targetNx - this.smoothPointer.nx) < 0.002 &&
+        Math.abs(targetNy - this.smoothPointer.ny) < 0.002;
+
+      if (!settled) {
+        this.rippleRaf = requestAnimationFrame(tickSmooth);
+      }
+    };
+
+    const scheduleSmooth = () => {
       if (this.animating || this.rippleRaf || this.dots.length === 0) return;
-      this.rippleRaf = requestAnimationFrame(() => {
-        this.rippleRaf = null;
-        this.drawStaticMatrix();
-      });
+      this.rippleRaf = requestAnimationFrame(tickSmooth);
     };
 
     const updatePointer = (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.pointer.x = e.clientX - rect.left;
-      this.pointer.y = e.clientY - rect.top;
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      this.pointer.x = x;
+      this.pointer.y = y;
+      this.pointer.nx = Math.max(-1, Math.min(1, (x / (rect.width || 1) - 0.5) * 2));
+      this.pointer.ny = Math.max(-1, Math.min(1, (y / (rect.height || 1) - 0.5) * 2));
       this.pointer.active = true;
-      scheduleRedraw();
+      scheduleSmooth();
     };
 
     this.canvas.addEventListener("pointermove", updatePointer, { passive: true });
     this.canvas.addEventListener("pointerdown", updatePointer, { passive: true });
     this.canvas.addEventListener("pointerleave", () => {
       this.pointer.active = false;
-      this.pointer.x = -999;
-      this.pointer.y = -999;
-      scheduleRedraw();
+      this.pointer.nx = 0;
+      this.pointer.ny = 0;
+      scheduleSmooth();
     });
   }
 
   setupControls() {
     document.getElementById("replayPixelsBtn")?.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
       this.startReveal();
     });
 
@@ -360,7 +392,7 @@ class DotPortraitEngine {
         if (!this.animating) {
           this.loadAndBuild().then(() => this.drawStaticMatrix());
         }
-      }, 160);
+      }, 180);
     });
   }
 
@@ -370,52 +402,284 @@ class DotPortraitEngine {
     const h = this.frame.clientHeight;
     if (!w || !h) return false;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     this.width = w;
     this.height = h;
     this.canvas.width = w * dpr;
     this.canvas.height = h * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const sampledData = await sampleImagePixels(this.img, w, h, window.__PORTRAIT_DATA_URI__);
-    if (!sampledData) return false;
+    // Portrait region: full-bleed on phones, centered full-height on widescreen desktop
+    const isWidescreen = w / h > 0.85;
+    const pW = isWidescreen ? Math.min(w, Math.round(h * 0.68)) : w;
+    const pH = h;
+    const pLeft = Math.round((w - pW) * 0.5);
+    this.pW = pW;
 
-    // Fine ~96-column grid so eyes, smile, hair & kurta details stay super sharp
-    const step = Math.max(3.4, w / 96);
+    // Exact eye & face coordinates mapped through cover-fit (557x1024 -> pW x pH)
+    const srcRatio = 557 / 1024;
+    const dstRatio = pW / pH;
+    let drawW = pW;
+    let drawH = pH;
+    let drawDy = 0;
+    if (dstRatio > srcRatio) {
+      drawH = pW / srcRatio;
+      drawDy = -(drawH - pH) * 0.22;
+    }
+    const eye1X = pLeft + 0.465 * drawW;
+    const eye1Y = drawDy + 0.345 * drawH;
+    const eye2X = pLeft + 0.585 * drawW;
+    const eye2Y = drawDy + 0.335 * drawH;
+    const eyeR2 = Math.pow(drawW * 0.042, 2);
+    const faceX = pLeft + 0.525 * drawW;
+    const faceY = drawDy + 0.36 * drawH;
+    const faceR2 = Math.pow(drawW * 0.22, 2);
+
+    // Sample Friend Portrait at pW x pH, and White Horse at its natural 399x501 ratio
+    const horseGridW = 140;
+    const horseGridH = 176;
+    const [friendData, horseData] = await Promise.all([
+      sampleImagePixels(this.img, pW, pH, window.__PORTRAIT_DATA_URI__),
+      sampleImagePixels(null, horseGridW, horseGridH, window.__HORSE_DATA_URI__)
+    ]);
+    if (!friendData) return false;
+
+    // Extract ONLY the pure white horse points (no brick wall / background rectangle)
+    const horsePoints = [];
+    if (horseData) {
+      for (let hy = 0; hy < horseGridH; hy += 2) {
+        const yRatio = hy / horseGridH;
+        if (yRatio < 0.14 || yRatio > 0.89) continue;
+        for (let hx = 0; hx < horseGridW; hx += 2) {
+          const xRatio = hx / horseGridW;
+          if (xRatio < 0.08 || xRatio > 0.88) continue;
+          const idx = (hy * horseGridW + hx) * 4;
+          const r = horseData[idx];
+          const g = horseData[idx + 1];
+          const b = horseData[idx + 2];
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+
+          if (lum > 0.54 && chroma < 46) {
+            horsePoints.push({
+              nx: xRatio - 0.5,
+              ny: yRatio - 0.52,
+              nz: (lum - 0.72) * 0.18,
+              r: Math.min(255, Math.round(r * 1.06)),
+              g: Math.min(255, Math.round(g * 1.05)),
+              b: Math.min(255, Math.round(b * 1.04)),
+              alpha: Math.min(1, 0.55 + (lum - 0.54) * 1.1)
+            });
+          }
+        }
+      }
+    }
+
+    // Balanced ~96-column grid (~7,500 active dots total) for locked 60fps speed + crisp face
+    const step = Math.max(4.4, pW / 96);
     this.step = step;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     const dots = [];
 
+    let rowIdx = 0;
     for (let y = 0; y < h; y += step) {
+      let colIdx = 0;
       for (let x = 0; x < w; x += step) {
-        const sx = Math.min(w - 1, Math.round(x + step * 0.5));
-        const sy = Math.min(h - 1, Math.round(y + step * 0.5));
-        const idx = (sy * w + sx) * 4;
-
-        // Gamma shadow-lift (0.72) so face, eyes, hair & terracotta kurta keep rich, proper colors
-        const cr = Math.min(255, Math.round(Math.pow(sampledData[idx] / 255, 0.72) * 255));
-        const cg = Math.min(255, Math.round(Math.pow(sampledData[idx + 1] / 255, 0.72) * 255));
-        const cb = Math.min(255, Math.round(Math.pow(sampledData[idx + 2] / 255, 0.72) * 255));
-
-        const cLum = (0.299 * cr + 0.587 * cg + 0.114 * cb) / 255;
-
-        // Generous minimum dot radius so dark hair & kurta colors stay vivid, not blacked out
-        const radius = step * (0.31 + 0.17 * cLum);
-
         const cx = x + step * 0.5;
         const cy = y + step * 0.5;
-        const angle = Math.random() * Math.PI * 2;
-        const spread = 40 + Math.random() * 145;
+        const localX = cx - pLeft;
+        const inPortrait = localX >= 0 && localX < pW;
+
+        // On widescreen wings outside portrait, keep sparser ambient dots for 60fps speed
+        if (!inPortrait && (rowIdx % 2 !== 0 || colIdx % 2 !== 0)) {
+          colIdx++;
+          continue;
+        }
+
+        let fr = 24, fg = 22, fb = 30, fLum = 0.15, fAlpha = 0.22, fRadius = step * 0.22;
+        let gazeWeight = 0;
+
+        if (inPortrait) {
+          const sx = Math.min(pW - 1, Math.round(localX));
+          const sy = Math.min(pH - 1, Math.round(cy));
+          const idx = (sy * pW + sx) * 4;
+
+          const rawR = friendData[idx];
+          const rawG = friendData[idx + 1];
+          const rawB = friendData[idx + 2];
+          const rawLum = (0.299 * rawR + 0.587 * rawG + 0.114 * rawB) / 255;
+          const chroma = Math.max(rawR, rawG, rawB) - Math.min(rawR, rawG, rawB);
+          const warmth = rawR - rawB;
+
+          // Map screen pixel back to normalized source photo coordinates (0..1)
+          const uSrc = localX / drawW;
+          const vSrc = (cy - drawDy) / drawH;
+          const inFaceCore =
+            Math.pow((uSrc - 0.53) / 0.15, 2) + Math.pow((vSrc - 0.35) / 0.13, 2) < 1;
+          const inHand =
+            uSrc > 0.17 && uSrc < 0.36 && vSrc > 0.51 && vSrc < 0.69 && warmth > 12;
+
+          // Detect neutral grey marble wall, top-left marble vein, & dark right wall strip
+          const isNeutralWall = !inFaceCore && !inHand && chroma < 28 && warmth < 20 && rawLum > 0.20;
+          const isTopLeftWall = !inFaceCore && uSrc < 0.44 && vSrc < 0.30 && rawLum > 0.25;
+          const isRightDarkWall = uSrc > 0.71 && vSrc < 0.52 && warmth < 14;
+          const isTopEmptyWall = vSrc < 0.19 && chroma < 32;
+
+          if (isNeutralWall || isTopLeftWall || isRightDarkWall || isTopEmptyWall) {
+            // Skip half the background wall dots for 60fps speed & clean dark backdrop
+            if (rowIdx % 2 !== 0 || colIdx % 2 !== 0) {
+              colIdx++;
+              continue;
+            }
+            fr = 32;
+            fg = 34;
+            fb = 44;
+            fAlpha = 0.09;
+            fRadius = step * 0.22;
+          } else {
+            fr = Math.min(255, Math.round(Math.pow(rawR / 255, 0.72) * 255));
+            fg = Math.min(255, Math.round(Math.pow(rawG / 255, 0.72) * 255));
+            fb = Math.min(255, Math.round(Math.pow(rawB / 255, 0.72) * 255));
+            fLum = (0.299 * fr + 0.587 * fg + 0.114 * fb) / 255;
+            fRadius = step * (0.34 + 0.16 * fLum);
+            fAlpha = 0.75 + 0.25 * fLum;
+
+            // Smooth, gap-free 3D gaze & face micro-parallax
+            const dEye1 = (cx - eye1X) * (cx - eye1X) + (cy - eye1Y) * (cy - eye1Y);
+            const dEye2 = (cx - eye2X) * (cx - eye2X) + (cy - eye2Y) * (cy - eye2Y);
+            if (dEye1 < eyeR2 || dEye2 < eyeR2) {
+              gazeWeight = 0.45;
+            } else {
+              const dFace = (cx - faceX) * (cx - faceX) + (cy - faceY) * (cy - faceY);
+              if (dFace < faceR2) {
+                gazeWeight = 0.22 * (1 - dFace / faceR2);
+              }
+            }
+          }
+        } else {
+          // Ambient full-screen warm dot-matrix field extending seamlessly to screen edges
+          const distRatio = Math.min(1, Math.abs(cx - w * 0.5) / (w * 0.55));
+          const wave = 0.5 + 0.5 * Math.sin(cx * 0.012 + cy * 0.01);
+          fr = Math.round(62 + wave * 42);
+          fg = Math.round(42 + wave * 28);
+          fb = Math.round(48 + wave * 22);
+          fAlpha = (0.32 - distRatio * 0.18) * (0.65 + 0.35 * wave);
+          fRadius = step * (0.28 + 0.14 * wave);
+        }
 
         dots.push({
           tx: cx,
           ty: cy,
-          sx: cx + Math.cos(angle) * spread,
-          sy: cy + Math.sin(angle) * spread,
-          r: radius,
-          color: `rgb(${cr}, ${cg}, ${cb})`,
-          alpha: 0.62 + 0.38 * cLum,
-          delay: (y / h) * 0.35 + Math.random() * 0.1
+          uFlX: 0,
+          uFlY: 0,
+          uFlZ: 0,
+          flR: 230,
+          flG: 24,
+          flB: 46,
+          hnx: 0,
+          hny: 0,
+          hnz: 0,
+          hr: 250,
+          hg: 242,
+          hb: 228,
+          hAlpha: 0.06,
+          fr,
+          fg,
+          fb,
+          fRadius,
+          fAlpha,
+          fColor: `rgb(${fr}, ${fg}, ${fb})`,
+          gazeWeight,
+          arcZ: (Math.random() - 0.5) * 240
         });
+
+        colIdx++;
+      }
+      rowIdx++;
+    }
+
+    // Second pass: assign 3D Red Rose + Stem + 2 Leaves & Pure White Horse using exact dot count
+    const actualTotal = dots.length;
+    for (let i = 0; i < actualTotal; i++) {
+      const d = dots[i];
+      const t = (i + 0.5) / actualTotal;
+
+      if (t < 0.62) {
+        // 1) Upward-Blooming 3D Red Rose Head (top, y from -0.54 to -0.06)
+        const rt = t / 0.62;
+        const u = goldenAngle * i;
+        const v = Math.sqrt(rt);
+        const petalWave = 0.65 + 0.35 * Math.sin(3 * u + v * 6.5);
+        const rRose = 0.42 * Math.pow(v, 0.75) * petalWave;
+
+        d.uFlX = rRose * Math.cos(u);
+        d.uFlZ = rRose * Math.sin(u);
+        // Outer petals rise UP (-Y), center bud sits snugly inside cup
+        d.uFlY = -0.14 - Math.pow(v, 0.9) * 0.34 - Math.sin(5 * u) * 0.04 * v;
+
+        if (v < 0.24) {
+          d.flR = 155; d.flG = 10; d.flB = 28; // deep velvet crimson center
+        } else if (v > 0.76) {
+          d.flR = 255; d.flG = 42; d.flB = 68; // bright scarlet petal tips
+        } else {
+          const shade = 0.76 + 0.24 * petalWave;
+          d.flR = Math.round(238 * shade);
+          d.flG = Math.round(20 * shade);
+          d.flB = Math.round(42 * shade);
+        }
+      } else if (t < 0.78) {
+        // 2) Curved Green Stem ("dali") directly below rose head
+        const st = (t - 0.62) / 0.16;
+        const angle = (i * 2.4) % (Math.PI * 2);
+        const stemThick = 0.024 * (1 - st * 0.15);
+        const curveX = Math.sin(st * Math.PI) * 0.05;
+
+        d.uFlX = curveX + Math.cos(angle) * stemThick;
+        d.uFlY = -0.12 + st * 0.80;
+        d.uFlZ = Math.sin(angle) * stemThick;
+
+        const greenShade = 0.8 + 0.2 * Math.cos(angle);
+        d.flR = Math.round(42 * greenShade);
+        d.flG = Math.round(172 * greenShade);
+        d.flB = Math.round(64 * greenShade);
+      } else {
+        // 3) Two Lush Green Leaves ("2 pan") on left & right of stem
+        const ltAll = (t - 0.78) / 0.22;
+        const isLeft = ltAll < 0.5;
+        const lt = isLeft ? ltAll * 2 : (ltAll - 0.5) * 2;
+        const uLeaf = Math.pow(lt, 0.72);
+        const side = isLeft ? -1 : 1;
+        const across = ((i % 19) / 18 - 0.5) * 2;
+        const leafWidth = Math.sin(uLeaf * Math.PI) * 0.13;
+
+        const attachY = isLeft ? 0.20 : 0.36;
+        const attachX = Math.sin(((attachY + 0.12) / 0.80) * Math.PI) * 0.05;
+
+        d.uFlX = attachX + side * (uLeaf * 0.34) + across * 0.02;
+        d.uFlY = attachY - uLeaf * 0.12 + across * leafWidth + Math.pow(uLeaf, 2) * 0.08;
+        d.uFlZ = side * 0.04 + across * 0.04 + Math.sin(uLeaf * Math.PI) * 0.05;
+
+        const vein = 1 - Math.min(1, Math.abs(across) * 1.1);
+        d.flR = Math.round(44 + vein * 38);
+        d.flG = Math.round(176 + vein * 48);
+        d.flB = Math.round(62 + vein * 30);
+      }
+
+      // Assign pure white horse point (or faint ambient stardust)
+      if (horsePoints.length > 0 && i % 4 !== 0) {
+        const hp = horsePoints[(i * 7) % horsePoints.length];
+        d.hnx = hp.nx;
+        d.hny = hp.ny;
+        d.hnz = hp.nz;
+        d.hr = hp.r;
+        d.hg = hp.g;
+        d.hb = hp.b;
+        d.hAlpha = hp.alpha;
+      } else {
+        d.hnx = (Math.random() - 0.5) * 1.5;
+        d.hny = (Math.random() - 0.5) * 1.3;
+        d.hnz = (Math.random() - 0.5) * 0.6;
+        d.hAlpha = 0.08;
       }
     }
 
@@ -423,41 +687,145 @@ class DotPortraitEngine {
     return true;
   }
 
+  renderFullScreen3D(state, vw, vh, frameRect) {
+    if (!this.introCtx) return;
+    const ctx = this.introCtx;
+    const cx = vw * 0.5;
+    const cy = vh * 0.5;
+    const fov = Math.max(580, Math.min(vw, vh) * 0.95);
+
+    // Rich dark backdrop during full-screen intro so dots glow cleanly
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.fillStyle = `rgba(7, 9, 16, ${state.bgAlpha})`;
+    ctx.fillRect(0, 0, vw, vh);
+
+    const flowerR = Math.min(vw, vh) * 0.42;
+    const horseScale = Math.min(vw * 0.82, vh * 0.72);
+    const horseW = horseScale * (399 / 501);
+    const horseH = horseScale;
+
+    const cosY = Math.cos(state.rotY);
+    const sinY = Math.sin(state.rotY);
+    const cosX = Math.cos(state.rotX);
+    const sinX = Math.sin(state.rotX);
+
+    const horseMix = state.horseMix;
+    const friendMix = state.friendMix;
+    const arcLift = Math.sin(friendMix * Math.PI); // smooth 3D depth arc during transition
+
+    for (const d of this.dots) {
+      // 1) Rotating 3D Red Flower in full screen
+      const sx0 = d.uFlX * flowerR;
+      const sy0 = d.uFlY * flowerR;
+      const sz0 = d.uFlZ * flowerR;
+
+      const srx = sx0 * cosY - sz0 * sinY;
+      const srz1 = sx0 * sinY + sz0 * cosY;
+      const sry = sy0 * cosX - srz1 * sinX;
+      const srz = sy0 * sinX + srz1 * cosX;
+
+      const flowerX = cx + srx;
+      const flowerY = cy + sry;
+      const flowerZ = srz;
+
+      // 2) Pure White Horse floating in 3D space (gentle 3D rotation)
+      const hx0 = d.hnx * horseW;
+      const hy0 = d.hny * horseH;
+      const hz0 = d.hnz * horseW;
+      const hCos = Math.cos(state.horseRotY);
+      const hSin = Math.sin(state.horseRotY);
+      const horseX = cx + (hx0 * hCos - hz0 * hSin);
+      const horseY = cy + hy0;
+      const horseZ = hx0 * hSin + hz0 * hCos;
+
+      // 3) Target position inside the actual Portrait Frame on screen
+      const targetX = frameRect.left + d.tx;
+      const targetY = frameRect.top + d.ty;
+
+      // Smooth interpolation: 3D Red Flower -> Horse -> Friend Portrait
+      const midX = flowerX + (horseX - flowerX) * horseMix;
+      const midY = flowerY + (horseY - flowerY) * horseMix;
+      const midZ = flowerZ + (horseZ - flowerZ) * horseMix;
+
+      const x = midX + (targetX - midX) * friendMix;
+      const y = midY + (targetY - midY) * friendMix;
+      const z = midZ * (1 - friendMix) + d.arcZ * arcLift;
+
+      const denom = Math.max(140, fov + z);
+      const scale = fov / denom;
+      const px = cx + (x - cx) * scale;
+      const py = cy + (y - cy) * scale;
+
+      if (px < -12 || px > vw + 12 || py < -12 || py > vh + 12) continue;
+
+      // Smooth color transition: Proper Red Flower -> Pure White Horse -> Friend Portrait
+      const hR = d.flR + (d.hr - d.flR) * horseMix;
+      const hG = d.flG + (d.hg - d.flG) * horseMix;
+      const hB = d.flB + (d.hb - d.flB) * horseMix;
+
+      const r = Math.round(hR + (d.fr - hR) * friendMix);
+      const g = Math.round(hG + (d.fg - hG) * friendMix);
+      const b = Math.round(hB + (d.fb - hB) * friendMix);
+
+      const spAlpha = Math.min(1, Math.max(0.22, 0.72 - z / 460));
+      const hAlpha = spAlpha + (d.hAlpha - spAlpha) * horseMix;
+      const alpha = hAlpha + (d.fAlpha - hAlpha) * friendMix;
+
+      const spRad = this.step * 0.36;
+      const hRad = spRad + (this.step * 0.42 - spRad) * horseMix;
+      const rad = (hRad + (d.fRadius - hRad) * friendMix) * Math.min(1.55, Math.max(0.45, scale));
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.beginPath();
+      ctx.arc(px, py, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
   drawStaticMatrix() {
     if (!this.ctx || !this.width || !this.height) return;
     const ctx = this.ctx;
 
-    ctx.fillStyle = "#0c0d14";
+    ctx.fillStyle = "#070910";
     ctx.fillRect(0, 0, this.width, this.height);
 
-    const px = this.pointer.x;
-    const py = this.pointer.y;
-    const hasPointer = this.pointer.active;
-    const rippleRadius = 54;
+    const px = this.smoothPointer.x;
+    const py = this.smoothPointer.y;
+    const nx = this.smoothPointer.nx;
+    const ny = this.smoothPointer.ny;
+    const hasPointer = this.pointer.active || Math.abs(nx) > 0.01 || Math.abs(ny) > 0.01;
+    const rippleRadius = 74;
+    const rippleR2 = rippleRadius * rippleRadius;
+    const gazeShiftX = nx * Math.max(2.5, this.pW * 0.005);
+    const gazeShiftY = ny * Math.max(2.0, this.pW * 0.004);
 
     for (const d of this.dots) {
       let scale = 1;
-      let alpha = d.alpha;
-      let ox = d.tx;
-      let oy = d.ty;
+      let alpha = d.fAlpha;
+      let ox = d.tx + d.gazeWeight * gazeShiftX;
+      let oy = d.ty + d.gazeWeight * gazeShiftY;
 
       if (hasPointer) {
-        const dx = d.tx - px;
-        const dy = d.ty - py;
-        const dist = Math.hypot(dx, dy);
-        if (dist < rippleRadius) {
+        const dx = ox - px;
+        const dy = oy - py;
+        const dist2 = dx * dx + dy * dy;
+        if (dist2 < rippleR2 && dist2 > 0.01) {
+          const dist = Math.sqrt(dist2);
           const factor = 1 - dist / rippleRadius;
-          scale = 1 + factor * 0.4;
+          scale = 1 + factor * 0.42;
           alpha = Math.min(1, alpha + factor * 0.25);
-          ox += (dx / (dist || 1)) * factor * 2;
-          oy += (dy / (dist || 1)) * factor * 2;
+          ox += (dx / dist) * factor * 2.5;
+          oy += (dy / dist) * factor * 2.5;
         }
       }
 
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = d.fColor;
       ctx.beginPath();
-      ctx.arc(ox, oy, d.r * scale, 0, Math.PI * 2);
+      ctx.arc(ox, oy, d.fRadius * scale, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -465,49 +833,127 @@ class DotPortraitEngine {
   }
 
   async startReveal() {
-    if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.timeline) {
+      this.timeline.kill();
+      this.timeline = null;
+    }
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
 
     const ok = await this.loadAndBuild();
     if (!ok) return;
 
+    // Pre-draw static portrait on the frame canvas underneath so handoff is seamless
+    this.drawStaticMatrix();
+
+    if (!this.introCanvas || !this.introCtx) return;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const dpr = 1; // 1x DPR on full-screen 3D intro canvas for locked 60fps speed
+    this.introCanvas.width = vw * dpr;
+    this.introCanvas.height = vh * dpr;
+    this.introCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.introCanvas.classList.remove("is-fading");
+    this.introCanvas.hidden = false;
+
     this.animating = true;
     soundEngine.playShimmer();
 
-    const startTime = performance.now();
-    const duration = 1750;
-
-    const animate = (now) => {
-      const elapsed = now - startTime;
-      const globalT = Math.min(1, elapsed / duration);
-
-      this.ctx.fillStyle = "#0c0d14";
-      this.ctx.fillRect(0, 0, this.width, this.height);
-
-      for (const d of this.dots) {
-        const localT = Math.max(0, Math.min(1, (globalT - d.delay) / (1 - d.delay)));
-        const ease = 1 - Math.pow(1 - localT, 3);
-        const cx = d.sx + (d.tx - d.sx) * ease;
-        const cy = d.sy + (d.ty - d.sy) * ease;
-
-        this.ctx.globalAlpha = d.alpha * (0.4 + 0.6 * ease);
-        this.ctx.fillStyle = d.color;
-        this.ctx.beginPath();
-        this.ctx.arc(cx, cy, d.r * (0.75 + 0.25 * ease), 0, Math.PI * 2);
-        this.ctx.fill();
-      }
-
-      this.ctx.globalAlpha = 1;
-
-      if (globalT < 1) {
-        this.rafId = requestAnimationFrame(animate);
-      } else {
-        this.animating = false;
-        this.rafId = null;
-        this.drawStaticMatrix();
-      }
+    const state = {
+      rotY: -0.35,
+      rotX: -0.22,
+      horseMix: 0,
+      horseRotY: -0.20,
+      friendMix: 0,
+      bgAlpha: 0.96
     };
 
-    this.rafId = requestAnimationFrame(animate);
+    const renderFrame = () => {
+      const rect = this.frame.getBoundingClientRect();
+      this.renderFullScreen3D(state, vw, vh, rect);
+    };
+
+    const finishIntro = () => {
+      this.animating = false;
+      this.timeline = null;
+      this.introCanvas.classList.add("is-fading");
+      setTimeout(() => {
+        if (!this.animating) this.introCanvas.hidden = true;
+      }, 480);
+    };
+
+    if (typeof window.gsap !== "undefined") {
+      const gsap = window.gsap;
+      const tl = gsap.timeline({
+        onUpdate: renderFrame,
+        onComplete: finishIntro
+      });
+
+      this.timeline = tl;
+
+      // Stage 1 (0s - 1.35s): Fast & Smooth Full-Screen 3D Red Rose + Stem + 2 Leaves
+      tl.to(state, {
+        rotY: 0.38,
+        rotX: -0.06,
+        duration: 1.35,
+        ease: "sine.inOut"
+      }, 0);
+
+      // Stage 2 (1.05s - 2.25s): Smooth 3D Morph -> Pure White Horse Dot Sculpture
+      tl.to(state, {
+        horseMix: 1,
+        duration: 1.2,
+        ease: "power2.inOut"
+      }, 1.05);
+
+      // Gentle 3D float on the Horse
+      tl.to(state, {
+        horseRotY: 0.16,
+        duration: 1.35,
+        ease: "sine.inOut"
+      }, 1.75);
+
+      // Stage 3 (3.0s - 4.25s): Smooth 3D Morph -> Friend's Portrait Frame
+      tl.add(() => soundEngine.playWishChime(659.25, 0.045), 3.0);
+
+      tl.to(state, {
+        friendMix: 1,
+        duration: 1.25,
+        ease: "power3.inOut"
+      }, 3.0);
+
+      tl.to(state, {
+        bgAlpha: 0,
+        duration: 0.65,
+        ease: "power2.out"
+      }, 3.6);
+
+      return;
+    }
+
+    // Offline fallback
+    const startTime = performance.now();
+    const totalMs = 5200;
+    const animateFallback = (now) => {
+      const t = Math.min(1, (now - startTime) / totalMs);
+      state.rotY = t * Math.PI * 1.2;
+      state.horseMix = Math.min(1, Math.max(0, (t - 0.22) / 0.28));
+      state.horseRotY = -0.2 + Math.min(1, Math.max(0, (t - 0.4) / 0.35)) * 0.35;
+      state.friendMix = Math.min(1, Math.max(0, (t - 0.68) / 0.32));
+      state.bgAlpha = Math.max(0, 1 - Math.max(0, (t - 0.82) / 0.18));
+      renderFrame();
+
+      if (t < 1) {
+        this.rafId = requestAnimationFrame(animateFallback);
+      } else {
+        this.rafId = null;
+        finishIntro();
+      }
+    };
+    this.rafId = requestAnimationFrame(animateFallback);
   }
 }
 
