@@ -19,9 +19,9 @@ const CUSTOMIZE_CONFIG = {
   nightQuote:
     '"Some people enter your life quietly and suddenly become the brightest constellation in your sky — turning ordinary evenings into memories worth keeping forever."',
 
-  surpriseTitle: "Pure Grace, Effortless Light",
+  surpriseTitle: "Pure Grace, Endless Light",
   surpriseMessage:
-    "Just like white — calm, pure, and effortlessly timeless — you carry a spirit as free and graceful as a wild horse, bringing warmth wherever you go. Whether it’s your golden-hour confidence or your quiet, genuine smile, having a friend like you makes every ordinary day feel special."
+    "Some friendships don't need loud words — they just feel like home. I only had three photos of you with me, so I turned them into this little world of roses, fireworks, and starlight just to see you smile.\n\nLike pure white and a free-spirited horse, you carry a rare warmth and quiet strength that makes every ordinary moment brighter. I always pray to God that your life stays filled with peace, laughter, and endless happiness — because having a friend like you is truly one of life’s greatest blessings."
 };
 
 /* ==========================================================================
@@ -789,8 +789,7 @@ class DotPortraitEngine {
     if (!this.ctx || !this.width || !this.height) return;
     const ctx = this.ctx;
 
-    ctx.fillStyle = "#070910";
-    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.clearRect(0, 0, this.width, this.height);
 
     const px = this.smoothPointer.x;
     const py = this.smoothPointer.y;
@@ -955,6 +954,212 @@ class DotPortraitEngine {
     };
     this.rafId = requestAnimationFrame(animateFallback);
   }
+}
+
+/* ==========================================================================
+   SECTION 1 BG: FIREWORKS ("FATAKDA") & GOLDEN-ROSE NEBULA
+   ========================================================================== */
+function initHeroAuraBackground() {
+  const canvas = document.getElementById("heroAuraCanvas");
+  const section = document.getElementById("reveal");
+  if (!canvas || !section) return;
+
+  const ctx = canvas.getContext("2d");
+  let orbs = [];
+  let rockets = [];
+  let sparks = [];
+  let isActive = true;
+  let rafId = null;
+  let startTime = performance.now();
+  let lastLaunch = 0;
+
+  const fireworkPalettes = [
+    ["#ffd97d", "#ffae52", "#fff3d6"], // golden sparkler
+    ["#ff758f", "#ff9ebb", "#ffe5ec"], // rose pink
+    ["#8ec5fc", "#c2e9fb", "#ffffff"], // starlight blue
+    ["#f5c98b", "#e07060", "#fff3e2"], // warm coral-gold
+    ["#c792ea", "#f09585", "#fff0f5"]  // lavender rose
+  ];
+
+  const resize = () => {
+    const w = section.clientWidth;
+    const h = section.clientHeight;
+    canvas.width = w;
+    canvas.height = h;
+
+    orbs = [
+      { x: w * 0.18, y: h * 0.28, r: Math.max(w, h) * 0.34, color: "rgba(224, 112, 96, 0.13)", speed: 0.25, phase: 0 },
+      { x: w * 0.82, y: h * 0.68, r: Math.max(w, h) * 0.36, color: "rgba(245, 201, 139, 0.11)", speed: 0.20, phase: 2.1 }
+    ];
+  };
+
+  const launchRocket = () => {
+    const w = canvas.width;
+    const h = canvas.height;
+    if (!w || !h) return;
+
+    // Frame left/right wings on desktop; upper sky on mobile
+    const isWide = w / h > 0.85;
+    let targetX;
+    if (isWide) {
+      const leftSide = Math.random() > 0.5;
+      targetX = leftSide ? w * (0.08 + Math.random() * 0.24) : w * (0.68 + Math.random() * 0.24);
+    } else {
+      targetX = w * (0.14 + Math.random() * 0.72);
+    }
+    const targetY = h * (0.14 + Math.random() * 0.34);
+    const startX = targetX + (Math.random() - 0.5) * 60;
+    const palette = fireworkPalettes[Math.floor(Math.random() * fireworkPalettes.length)];
+
+    rockets.push({
+      x: startX,
+      y: h + 10,
+      prevX: startX,
+      prevY: h + 10,
+      vx: (targetX - startX) / 42,
+      vy: -(6.8 + Math.random() * 3.2),
+      targetY,
+      palette
+    });
+  };
+
+  const explode = (x, y, palette) => {
+    // Bright Diwali burst flash + outer ring + inner golden core
+    const count = 56 + Math.floor(Math.random() * 24);
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+      const isInner = i % 3 === 0;
+      const speed = isInner ? 1.4 + Math.random() * 2.2 : 2.8 + Math.random() * 5.2;
+      sparks.push({
+        x,
+        y,
+        prevX: x,
+        prevY: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: isInner ? 1.6 + Math.random() * 1.4 : 2.0 + Math.random() * 2.2,
+        color: isInner ? "#fff3c4" : palette[Math.floor(Math.random() * palette.length)],
+        alpha: 1,
+        decay: 0.011 + Math.random() * 0.009,
+        twinkle: Math.random() > 0.35
+      });
+    }
+  };
+
+  resize();
+  window.addEventListener("resize", resize);
+
+  // Initial celebratory launch
+  launchRocket();
+  setTimeout(launchRocket, 450);
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      isActive = entries[0].isIntersecting;
+      if (isActive && !rafId) loop();
+    },
+    { threshold: 0.05 }
+  );
+  observer.observe(section);
+
+  function loop() {
+    if (!isActive) {
+      rafId = null;
+      return;
+    }
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const now = performance.now();
+    const t = (now - startTime) * 0.001;
+
+    ctx.fillStyle = "#070910";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle glowing nebula aura
+    for (const o of orbs) {
+      const ox = o.x + Math.sin(t * o.speed + o.phase) * 40;
+      const oy = o.y + Math.cos(t * o.speed * 0.8 + o.phase) * 30;
+      const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, o.r);
+      grad.addColorStop(0, o.color);
+      grad.addColorStop(1, "rgba(7, 9, 16, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ox, oy, o.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Auto-launch festive Diwali fireworks every ~0.75s
+    if (now - lastLaunch > 750) {
+      lastLaunch = now;
+      launchRocket();
+      if (Math.random() > 0.48) {
+        setTimeout(() => {
+          if (isActive) launchRocket();
+        }, 220);
+      }
+    }
+
+    // Update & draw rising rockets
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.prevX = r.x;
+      r.prevY = r.y;
+      r.x += r.vx;
+      r.y += r.vy;
+      r.vy += 0.05;
+
+      ctx.strokeStyle = r.palette[0];
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(r.prevX, r.prevY);
+      ctx.lineTo(r.x, r.y);
+      ctx.stroke();
+
+      if (r.y <= r.targetY || r.vy >= -0.8) {
+        explode(r.x, r.y, r.palette);
+        rockets.splice(i, 1);
+      }
+    }
+
+    // Update & draw bursting firework sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.prevX = s.x;
+      s.prevY = s.y;
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vx *= 0.965;
+      s.vy *= 0.965;
+      s.vy += 0.055; // gravity arc
+      s.alpha -= s.decay;
+
+      if (s.alpha <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+
+      const flicker = s.twinkle ? 0.6 + 0.4 * Math.sin(now * 0.03 + i) : 1;
+      ctx.globalAlpha = Math.max(0, s.alpha * flicker);
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = s.size;
+      ctx.beginPath();
+      ctx.moveTo(s.prevX, s.prevY);
+      ctx.lineTo(s.x, s.y);
+      ctx.stroke();
+
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  loop();
 }
 
 /* ==========================================================================
@@ -1362,19 +1567,33 @@ class CelebrationEngine {
 }
 
 /* ==========================================================================
-   PREMIUM 3D FLOATING ORB BACKGROUND (REPLACES HORSE DOT BG)
-   Luxurious animated orbs + golden sparkles with mouse-driven parallax.
+   FULL-SCREEN 3D ANIMATED SURPRISE ENGINE
+   Combines 3D Starlight Warp, Floating Golden Particles, & Fireworks
+   across the entire screen when "Open Your Surprise" is clicked.
    ========================================================================== */
-class PremiumBgEngine {
+class SurpriseShowEngine {
   constructor() {
     this.canvas = document.getElementById("horseDotBgCanvas");
     this.ctx = this.canvas ? this.canvas.getContext("2d") : null;
-    this.orbs = [];
-    this.sparkles = [];
+    this.stars = [];
+    this.petals = [];
+    this.rockets = [];
+    this.sparks = [];
+    this.dog = { x: -80, dir: 1, phase: 0 };
+    this.pawPrints = [];
+    this.lastPawX = -999;
     this.rafId = null;
     this.running = false;
-    this.startTime = 0;
+    this.lastLaunch = 0;
     this.pointer = { x: 0.5, y: 0.5 };
+
+    this.palettes = [
+      ["#ffd97d", "#ffae52", "#fff3d6"],
+      ["#ff758f", "#ff9ebb", "#ffe5ec"],
+      ["#8ec5fc", "#c2e9fb", "#ffffff"],
+      ["#f5c98b", "#e07060", "#fff3e2"],
+      ["#c792ea", "#f09585", "#fff0f5"]
+    ];
 
     window.addEventListener("resize", () => {
       if (this.running) this.resize();
@@ -1383,64 +1602,102 @@ class PremiumBgEngine {
 
   resize() {
     if (!this.canvas || !this.ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = window.innerWidth * dpr;
-    this.canvas.height = window.innerHeight * dpr;
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.canvas.width = window.innerWidth;
+    this.canvas.height = window.innerHeight;
   }
 
-  buildElements() {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+  buildStars() {
+    const count = 130;
+    this.stars = Array.from({ length: count }, () => ({
+      x: (Math.random() - 0.5) * 2,
+      y: (Math.random() - 0.5) * 2,
+      z: Math.random(),
+      gold: Math.random() > 0.35
+    }));
 
-    // Rich 3D depth bokeh orbs (rose-quartz, champagne gold, pearl, soft lavender)
-    const orbPalette = [
-      { r: 235, g: 148, b: 128, a: 0.24 },  // warm rose-coral
-      { r: 245, g: 196, b: 125, a: 0.22 },  // golden-hour champagne
-      { r: 204, g: 175, b: 232, a: 0.20 },  // soft lavender mist
-      { r: 255, g: 248, b: 238, a: 0.32 },  // luminous pearl
-      { r: 224, g: 158, b: 178, a: 0.20 },  // dusty rose-quartz
-    ];
+    const vw = this.canvas.width || window.innerWidth;
+    const vh = this.canvas.height || window.innerHeight;
+    const petalColors = ["#ff758f", "#f5c98b", "#ff9ebb", "#fff3d6", "#e07060"];
+    const petalCount = Math.min(55, Math.max(30, Math.floor(vw / 24)));
+    this.petals = Array.from({ length: petalCount }, () => ({
+      x: Math.random() * vw,
+      y: Math.random() * vh - vh * 0.2,
+      vy: 0.9 + Math.random() * 1.5,
+      vx: (Math.random() - 0.5) * 0.6,
+      size: 4 + Math.random() * 6,
+      tilt: Math.random() * Math.PI * 2,
+      tiltSpeed: 0.02 + Math.random() * 0.04,
+      swayPhase: Math.random() * Math.PI * 2,
+      color: petalColors[Math.floor(Math.random() * petalColors.length)],
+      alpha: 0.45 + Math.random() * 0.45,
+      isPetal: Math.random() > 0.35
+    }));
+  }
 
-    this.orbs = [];
-    for (let i = 0; i < 16; i++) {
-      const pal = orbPalette[i % orbPalette.length];
-      this.orbs.push({
-        x: Math.random() * vw,
-        y: Math.random() * vh,
-        baseR: 90 + Math.random() * 190,
-        color: pal,
-        speed: 0.18 + Math.random() * 0.32,
-        angle: Math.random() * Math.PI * 2,
-        drift: 36 + Math.random() * 68,
-        phase: Math.random() * Math.PI * 2,
-        depth: 0.25 + Math.random() * 0.85  // stronger 3D parallax layer
+  launchRocket(customX = null, customY = null) {
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    if (!w || !h) return;
+
+    const targetX = customX !== null ? customX : w * (0.1 + Math.random() * 0.8);
+    const targetY = customY !== null ? customY : h * (0.12 + Math.random() * 0.42);
+    const startX = targetX + (Math.random() - 0.5) * 80;
+    const palette = this.palettes[Math.floor(Math.random() * this.palettes.length)];
+
+    this.rockets.push({
+      x: startX,
+      y: h + 10,
+      prevX: startX,
+      prevY: h + 10,
+      vx: (targetX - startX) / 38,
+      vy: -(7.2 + Math.random() * 3.5),
+      targetY,
+      palette
+    });
+  }
+
+  explode(x, y, palette) {
+    const count = 54 + Math.floor(Math.random() * 24);
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+      const isCore = i % 3 === 0;
+      const speed = isCore ? 1.4 + Math.random() * 2.2 : 2.6 + Math.random() * 5.2;
+      this.sparks.push({
+        x,
+        y,
+        prevX: x,
+        prevY: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size: isCore ? 1.6 + Math.random() * 1.4 : 2.0 + Math.random() * 2.2,
+        color: isCore ? "#fff3c4" : palette[Math.floor(Math.random() * palette.length)],
+        alpha: 1,
+        decay: 0.011 + Math.random() * 0.009,
+        twinkle: Math.random() > 0.35
       });
     }
+  }
 
-    // Crisp 4-point starlight & golden dust particles
-    this.sparkles = [];
-    const sparkCount = Math.min(110, Math.floor((vw * vh) / 11500));
-    for (let i = 0; i < sparkCount; i++) {
-      this.sparkles.push({
-        x: Math.random() * vw,
-        y: Math.random() * vh,
-        r: 1.1 + Math.random() * 2.6,
-        alpha: 0.28 + Math.random() * 0.62,
-        phase: Math.random() * Math.PI * 2,
-        twinkleSpeed: 0.015 + Math.random() * 0.028,
-        depth: 0.2 + Math.random() * 0.9,
-        gold: Math.random() > 0.38,
-        star: Math.random() > 0.72
-      });
+  burstSalvo(count = 3) {
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        if (this.running) this.launchRocket();
+      }, i * 180);
     }
   }
 
   start() {
     this.running = true;
     this.resize();
-    this.buildElements();
-    this.startTime = performance.now();
+    this.buildStars();
+    this.rockets = [];
+    this.sparks = [];
+    this.dog = { x: 80, dir: 1, phase: 0 };
+    this.pawPrints = [];
+    this.lastPawX = 80;
+    this.lastLaunch = performance.now();
+
+    this.burstSalvo(3);
 
     const onMove = (e) => {
       this.pointer.x = e.clientX / window.innerWidth;
@@ -1467,73 +1724,297 @@ class PremiumBgEngine {
       return;
     }
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const cx = w * 0.5 + (this.pointer.x - 0.5) * -50;
+    const cy = h * 0.5 + (this.pointer.y - 0.5) * -40;
     const now = performance.now();
-    const t = (now - this.startTime) * 0.001; // seconds
     const ctx = this.ctx;
 
-    // Parallax offsets from pointer
-    const px = (this.pointer.x - 0.5) * 2;
-    const py = (this.pointer.y - 0.5) * 2;
+    // Subtle trail fade for cinematic 3D motion blur
+    ctx.fillStyle = "rgba(7, 9, 18, 0.32)";
+    ctx.fillRect(0, 0, w, h);
 
-    ctx.clearRect(0, 0, vw, vh);
-
-    // Draw large glowing orbs with parallax
-    for (const orb of this.orbs) {
-      const wobbleX = Math.sin(t * orb.speed + orb.phase) * orb.drift;
-      const wobbleY = Math.cos(t * orb.speed * 0.7 + orb.phase) * orb.drift * 0.8;
-      const parX = px * orb.depth * -28;
-      const parY = py * orb.depth * -22;
-
-      const cx = orb.x + wobbleX + parX;
-      const cy = orb.y + wobbleY + parY;
-      const breathe = 1 + 0.15 * Math.sin(t * 0.6 + orb.phase);
-      const radius = orb.baseR * breathe;
-
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      const c = orb.color;
-      grad.addColorStop(0, `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a * 1.4})`);
-      grad.addColorStop(0.5, `rgba(${c.r}, ${c.g}, ${c.b}, ${c.a * 0.5})`);
-      grad.addColorStop(1, `rgba(${c.r}, ${c.g}, ${c.b}, 0)`);
-
+    // Sweeping Volumetric DJ / Celebration Spotlight Beams from top & bottom corners
+    const t = now * 0.001;
+    const beams = [
+      { ox: 0, oy: 0, angle: 0.55 + Math.sin(t * 0.9) * 0.28, spread: 0.22, color: "rgba(255, 117, 143, 0.14)" },
+      { ox: w, oy: 0, angle: Math.PI - 0.55 + Math.cos(t * 0.85) * 0.28, spread: 0.22, color: "rgba(245, 201, 139, 0.14)" },
+      { ox: w * 0.5, oy: 0, angle: Math.PI * 0.5 + Math.sin(t * 0.7) * 0.32, spread: 0.20, color: "rgba(142, 197, 252, 0.11)" },
+      { ox: 0, oy: h, angle: -0.5 + Math.cos(t * 1.05) * 0.24, spread: 0.18, color: "rgba(199, 146, 234, 0.12)" },
+      { ox: w, oy: h, angle: -Math.PI + 0.5 + Math.sin(t * 0.95) * 0.24, spread: 0.18, color: "rgba(224, 112, 96, 0.12)" }
+    ];
+    const beamLen = Math.hypot(w, h) * 0.95;
+    for (const b of beams) {
+      const x1 = b.ox + Math.cos(b.angle - b.spread) * beamLen;
+      const y1 = b.oy + Math.sin(b.angle - b.spread) * beamLen;
+      const x2 = b.ox + Math.cos(b.angle + b.spread) * beamLen;
+      const y2 = b.oy + Math.sin(b.angle + b.spread) * beamLen;
+      const grad = ctx.createRadialGradient(b.ox, b.oy, 0, b.ox, b.oy, beamLen);
+      grad.addColorStop(0, b.color);
+      grad.addColorStop(0.65, b.color.replace(/0\.\d+\)$/, "0.03)"));
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.moveTo(b.ox, b.oy);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.closePath();
       ctx.fill();
     }
 
-    // Draw twinkling sparkles & 4-point stars with 3D parallax
-    for (const sp of this.sparkles) {
-      sp.phase += sp.twinkleSpeed;
-      const pulse = 0.45 + 0.55 * Math.sin(sp.phase);
-      const alpha = Math.max(0.08, sp.alpha * pulse);
-      const parX = px * sp.depth * -24;
-      const parY = py * sp.depth * -18;
-      const sx = sp.x + parX;
-      const sy = sp.y + parY;
+    // 3D Starlight Warp Tunnel
+    for (const s of this.stars) {
+      s.z -= 0.0045;
+      if (s.z <= 0.02) {
+        s.x = (Math.random() - 0.5) * 2;
+        s.y = (Math.random() - 0.5) * 2;
+        s.z = 1;
+      }
 
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = sp.gold ? "#d89b48" : "#ffffff";
+      const sx = cx + (s.x / s.z) * w * 0.42;
+      const sy = cy + (s.y / s.z) * h * 0.42;
+      if (sx < -10 || sx > w + 10 || sy < -10 || sy > h + 10) continue;
 
-      if (sp.star) {
-        const len = sp.r * (2.2 + pulse * 1.1);
+      const r = (1 - s.z) * 2.4 + 0.4;
+      ctx.globalAlpha = (1 - s.z) * 0.85;
+      ctx.fillStyle = s.gold ? "#f5c98b" : "#8ec5fc";
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Top-to-bottom falling 3D rose petals & golden sparkles across the entire screen
+    for (const p of this.petals) {
+      p.y += p.vy;
+      p.swayPhase += 0.025;
+      p.tilt += p.tiltSpeed;
+      p.x += p.vx + Math.sin(p.swayPhase) * 0.55;
+
+      if (p.y > h + 20) {
+        p.y = -18;
+        p.x = Math.random() * w;
+      }
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.sin(p.swayPhase) * 0.6);
+      ctx.scale(Math.cos(p.tilt), 1);
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+
+      if (p.isPetal) {
         ctx.beginPath();
-        ctx.moveTo(sx, sy - len);
-        ctx.quadraticCurveTo(sx, sy, sx + len, sy);
-        ctx.quadraticCurveTo(sx, sy, sx, sy + len);
-        ctx.quadraticCurveTo(sx, sy, sx - len, sy);
-        ctx.quadraticCurveTo(sx, sy, sx, sy - len);
+        ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.beginPath();
-        ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    }
+
+    // Cute Animated Little Dog trotting across the top with wagging tail & glowing paw-prints
+    this.drawTopDog(ctx, w, h, now);
+
+    // Continuous celebratory fireworks
+    if (now - this.lastLaunch > 850) {
+      this.lastLaunch = now;
+      this.launchRocket();
+    }
+
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      r.prevX = r.x;
+      r.prevY = r.y;
+      r.x += r.vx;
+      r.y += r.vy;
+      r.vy += 0.05;
+
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = r.palette[0];
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(r.prevX, r.prevY);
+      ctx.lineTo(r.x, r.y);
+      ctx.stroke();
+
+      if (r.y <= r.targetY || r.vy >= -0.8) {
+        this.explode(r.x, r.y, r.palette);
+        this.rockets.splice(i, 1);
+      }
+    }
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const sp = this.sparks[i];
+      sp.prevX = sp.x;
+      sp.prevY = sp.y;
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vx *= 0.965;
+      sp.vy *= 0.965;
+      sp.vy += 0.055;
+      sp.alpha -= sp.decay;
+
+      if (sp.alpha <= 0) {
+        this.sparks.splice(i, 1);
+        continue;
+      }
+
+      const flicker = sp.twinkle ? 0.6 + 0.4 * Math.sin(now * 0.03 + i) : 1;
+      ctx.globalAlpha = Math.max(0, sp.alpha * flicker);
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth = sp.size;
+      ctx.beginPath();
+      ctx.moveTo(sp.prevX, sp.prevY);
+      ctx.lineTo(sp.x, sp.y);
+      ctx.stroke();
+
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size * 0.75, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.globalAlpha = 1;
     this.rafId = requestAnimationFrame(() => this.loop());
+  }
+
+  drawTopDog(ctx, w, h, now) {
+    const isMobile = w < 560;
+    const minX = isMobile ? 74 : 96;
+    const maxX = Math.max(minX + 60, w - (isMobile ? 125 : 155));
+    const speed = isMobile ? 1.35 : 1.95;
+
+    this.dog.x += speed * this.dog.dir;
+    this.dog.phase += 0.19;
+
+    if (this.dog.x >= maxX) {
+      this.dog.x = maxX;
+      this.dog.dir = -1;
+    } else if (this.dog.x <= minX) {
+      this.dog.x = minX;
+      this.dog.dir = 1;
+    }
+
+    const dogY = (isMobile ? 36 : 44) + Math.abs(Math.sin(this.dog.phase)) * -5;
+    const sc = isMobile ? 0.76 : 0.96;
+
+    // Leave tiny glowing golden paw-prints behind
+    if (Math.abs(this.dog.x - this.lastPawX) > 26) {
+      this.lastPawX = this.dog.x;
+      this.pawPrints.push({
+        x: this.dog.x - this.dog.dir * 14 * sc,
+        y: (isMobile ? 48 : 58) + (Math.random() - 0.5) * 4,
+        alpha: 0.75
+      });
+    }
+
+    for (let i = this.pawPrints.length - 1; i >= 0; i--) {
+      const pw = this.pawPrints[i];
+      pw.alpha -= 0.012;
+      if (pw.alpha <= 0) {
+        this.pawPrints.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = pw.alpha;
+      ctx.fillStyle = "#f5c98b";
+      ctx.beginPath();
+      ctx.arc(pw.x, pw.y, 2.2 * sc, 0, Math.PI * 2);
+      ctx.arc(pw.x - 2.5 * sc, pw.y - 3 * sc, 1.1 * sc, 0, Math.PI * 2);
+      ctx.arc(pw.x + 2.5 * sc, pw.y - 3 * sc, 1.1 * sc, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw cute glowing little Dog
+    ctx.save();
+    ctx.translate(this.dog.x, dogY);
+    ctx.scale(this.dog.dir * sc, sc);
+
+    ctx.shadowColor = "rgba(245, 201, 139, 0.75)";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#fff3e2";
+    ctx.strokeStyle = "#fff3e2";
+    ctx.lineCap = "round";
+
+    // Wagging tail
+    const tailWag = Math.sin(now * 0.02) * 0.45;
+    ctx.save();
+    ctx.translate(-15, -2);
+    ctx.rotate(-0.6 + tailWag);
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-8, -8, -5, -14);
+    ctx.stroke();
+    ctx.restore();
+
+    // Animated trotting legs
+    const legA = Math.sin(this.dog.phase) * 0.45;
+    const legB = Math.sin(this.dog.phase + Math.PI) * 0.45;
+    ctx.lineWidth = 3.6;
+    [
+      { x: -10, ang: legA },
+      { x: -5, ang: legB },
+      { x: 7, ang: legB },
+      { x: 12, ang: legA }
+    ].forEach((leg) => {
+      ctx.save();
+      ctx.translate(leg.x, 4);
+      ctx.rotate(leg.ang);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 11);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Body
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute rose-coral collar
+    ctx.strokeStyle = "#ff758f";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(10, -5);
+    ctx.lineTo(13, 3);
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = "#fff3e2";
+    ctx.beginPath();
+    ctx.arc(16, -8, 8.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Snout
+    ctx.beginPath();
+    ctx.ellipse(23, -6, 5.2, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floppy ear bouncing slightly
+    const earBounce = Math.sin(this.dog.phase) * 0.14;
+    ctx.save();
+    ctx.translate(12, -11);
+    ctx.rotate(0.25 + earBounce);
+    ctx.fillStyle = "#f5c98b";
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 3.2, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Cute dark eye & nose
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#161925";
+    ctx.beginPath();
+    ctx.arc(18.5, -9.5, 1.4, 0, Math.PI * 2);
+    ctx.arc(27, -7, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -1586,12 +2067,11 @@ async function renderWhiteCardDots(canvasEl, imgEl, fallbackUri) {
 
 function initFinalSurprise() {
   const celebration = new CelebrationEngine();
-  const premiumBg = new PremiumBgEngine();
+  const showEngine = new SurpriseShowEngine();
 
   const revealBtn = document.getElementById("revealSurpriseBtn");
   const overlay = document.getElementById("whiteSurpriseOverlay");
   const closeOverlayBtn = document.getElementById("closeWhiteSurpriseBtn");
-  const petalsLayer = document.getElementById("whitePetalsLayer");
   const sparkleBurstBtn = document.getElementById("sparkleBurstBtn");
   const toggleDotsBtn = document.getElementById("toggleWhiteDotsBtn");
   const backToTopBtn = document.getElementById("backToTopBtn");
@@ -1600,27 +2080,10 @@ function initFinalSurprise() {
   const lightboxImg = document.getElementById("whiteLightboxImg");
   const closeLightboxBtn = document.getElementById("closeLightboxBtn");
 
-  let whiteDotsActive = true; // Start in dot mode by default
+  let whiteDotsActive = true;
   let cardDotsRendered = false;
   let tiltInitialized = false;
-
-  // Populate soft floating pearl-white petals inside the overlay once
-  if (petalsLayer && petalsLayer.childElementCount === 0) {
-    for (let i = 0; i < 24; i++) {
-      const petal = document.createElement("span");
-      petal.className = "white-petal";
-      const size = 8 + Math.random() * 16;
-      petal.style.width = `${size}px`;
-      petal.style.height = `${size}px`;
-      petal.style.left = `${Math.random() * 100}%`;
-      petal.style.top = `${Math.random() * 100}%`;
-      petal.style.setProperty("--dur", `${7 + Math.random() * 7}s`);
-      petal.style.setProperty("--dx", `${(Math.random() - 0.5) * 90}px`);
-      petal.style.setProperty("--dy", `${-40 - Math.random() * 80}px`);
-      petal.style.animationDelay = `${Math.random() * 4}s`;
-      petalsLayer.appendChild(petal);
-    }
-  }
+  let showTimeline = null;
 
   const ensureCardDots = async (force = false) => {
     if (cardDotsRendered && !force) return;
@@ -1644,27 +2107,111 @@ function initFinalSurprise() {
     }, 180);
   });
 
-  // 3D mouse-tilt on each white photo frame
+  // GSAP 3D Choreographed Entrance + Continuous Levitation
+  const playShowAnimation = () => {
+    if (typeof window.gsap === "undefined") return;
+    const gsap = window.gsap;
+    const leftCard = overlay?.querySelector(".show-card--left");
+    const rightCard = overlay?.querySelector(".show-card--right");
+    const story = overlay?.querySelector(".show-story");
+
+    if (showTimeline) showTimeline.kill();
+    gsap.killTweensOf([leftCard, rightCard, story]);
+
+    const tl = gsap.timeline();
+    showTimeline = tl;
+
+    if (leftCard && rightCard) {
+      gsap.set([leftCard, rightCard], {
+        transformPerspective: 1200,
+        opacity: 0,
+        scale: 0.42,
+        z: -320
+      });
+      gsap.set(leftCard, { rotateY: -55, x: -60 });
+      gsap.set(rightCard, { rotateY: 55, x: 60 });
+
+      tl.to(leftCard, {
+        opacity: 1,
+        scale: 1,
+        z: 0,
+        x: 0,
+        rotateY: 6,
+        rotateZ: -1.5,
+        duration: 1.15,
+        ease: "power3.out"
+      }, 0.15);
+
+      tl.to(rightCard, {
+        opacity: 1,
+        scale: 1,
+        z: 0,
+        x: 0,
+        rotateY: -6,
+        rotateZ: 1.5,
+        duration: 1.15,
+        ease: "power3.out"
+      }, 0.32);
+
+      // Gentle 3D floating levitation
+      tl.to(leftCard, {
+        y: -10,
+        rotateY: 10,
+        duration: 2.6,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut"
+      }, 1.4);
+
+      tl.to(rightCard, {
+        y: 10,
+        rotateY: -10,
+        duration: 2.8,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut"
+      }, 1.5);
+    }
+
+    if (story) {
+      const storyItems = story.querySelectorAll(
+        ".show-story__pill, .show-story__title, .show-story__text, .show-story__actions button"
+      );
+      gsap.killTweensOf(storyItems);
+      gsap.set(story, {
+        transformPerspective: 1200,
+        opacity: 0,
+        y: 44,
+        rotateX: 16,
+        scale: 0.92
+      });
+      gsap.set(storyItems, { opacity: 0, y: 18 });
+
+      tl.to(story, {
+        opacity: 1,
+        y: 0,
+        rotateX: 0,
+        scale: 1,
+        duration: 0.9,
+        ease: "power3.out"
+      }, 0.45);
+
+      tl.to(storyItems, {
+        opacity: 1,
+        y: 0,
+        duration: 0.65,
+        stagger: 0.11,
+        ease: "power2.out"
+      }, 0.72);
+    }
+  };
+
+  // 3D mouse-tilt on story card
   const setupFrameTilt = () => {
     if (tiltInitialized || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     tiltInitialized = true;
-    document.querySelectorAll(".white-frame").forEach((frame) => {
-      frame.addEventListener("pointermove", (e) => {
-        const rect = frame.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width - 0.5;
-        const ny = (e.clientY - rect.top) / rect.height - 0.5;
-        frame.style.transform = `perspective(900px) rotateY(${nx * 16}deg) rotateX(${-ny * 12}deg) scale(1.03)`;
-      });
-      frame.addEventListener("pointerleave", () => {
-        const isLeft = frame.classList.contains("white-frame--left");
-        frame.style.transform = isLeft
-          ? "rotateY(5deg) rotate(-1.5deg)"
-          : "rotateY(-5deg) rotate(1.5deg)";
-      });
-    });
 
-    // 3D tilt on story card
-    const story = overlay?.querySelector(".white-story");
+    const story = overlay?.querySelector(".show-story");
     if (story) {
       story.addEventListener("pointermove", (e) => {
         const rect = story.getBoundingClientRect();
@@ -1682,19 +2229,20 @@ function initFinalSurprise() {
     if (!overlay) return;
     overlay.hidden = false;
     document.body.classList.add("surprise-open");
-    premiumBg.start();
+    showEngine.start();
     celebration.burst(95);
     soundEngine.playSurpriseChord();
     setupFrameTilt();
-    // Render dot canvases for the default dot-mode cards
+    playShowAnimation();
     await ensureCardDots();
   };
 
   const closeSurprise = () => {
     if (!overlay) return;
+    if (showTimeline) showTimeline.kill();
     overlay.hidden = true;
     if (lightbox) lightbox.hidden = true;
-    premiumBg.stop();
+    showEngine.stop();
     document.body.classList.remove("surprise-open");
   };
 
@@ -1713,13 +2261,16 @@ function initFinalSurprise() {
   });
 
   sparkleBurstBtn?.addEventListener("click", () => {
+    showEngine.burstSalvo(4);
     celebration.burst(75);
     soundEngine.playWishChime(659.25);
   });
 
   backToTopBtn?.addEventListener("click", () => {
-    closeSurprise();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    showEngine.burstSalvo(3);
+    celebration.burst(80);
+    soundEngine.playSurpriseChord();
+    playShowAnimation();
   });
 
   // Click either frame in the white gallery to expand full-screen
@@ -1759,6 +2310,8 @@ function initFinalSurprise() {
 document.addEventListener("DOMContentLoaded", () => {
   applyCustomContent();
   initGlobalChrome();
+
+  initHeroAuraBackground();
 
   const portrait = new DotPortraitEngine();
   portrait.startReveal();
