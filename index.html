@@ -22,17 +22,20 @@
     <div class="scroll-progress__bar" id="scrollProgressBar"></div>
   </div>
 
+  <!-- Background Music (Frank Ocean - American Wedding) -->
+  <audio id="bgMusic" src="assets/bg-song.mp3" loop preload="auto" autoplay></audio>
+
   <!-- Minimal Floating Audio Toggle -->
   <header class="floating-hud">
     <button
       type="button"
       class="sound-toggle"
       id="soundToggle"
-      aria-pressed="false"
-      aria-label="Toggle sound effects"
+      aria-pressed="true"
+      aria-label="Toggle sound effects and music"
     >
-      <span class="sound-toggle__icon" id="soundIcon" aria-hidden="true">🔇</span>
-      <span class="sound-toggle__label" id="soundLabel">Sound Off</span>
+      <span class="sound-toggle__icon" id="soundIcon" aria-hidden="true">🔊</span>
+      <span class="sound-toggle__label" id="soundLabel">Sound On</span>
     </button>
   </header>
 

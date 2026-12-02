@@ -30,7 +30,7 @@ const CUSTOMIZE_CONFIG = {
 class SoundEngine {
   constructor() {
     this.ctx = null;
-    this.enabled = false;
+    this.enabled = true;
   }
 
   ensureContext() {
@@ -151,13 +151,49 @@ function initGlobalChrome() {
   const soundToggle = document.getElementById("soundToggle");
   const soundIcon = document.getElementById("soundIcon");
   const soundLabel = document.getElementById("soundLabel");
+  const bgMusic = document.getElementById("bgMusic");
+
+  const syncSoundUI = (on) => {
+    if (soundToggle) soundToggle.setAttribute("aria-pressed", String(on));
+    if (soundIcon) soundIcon.textContent = on ? "🔊" : "🔇";
+    if (soundLabel) soundLabel.textContent = on ? "Sound On" : "Sound Off";
+  };
+
+  if (bgMusic) {
+    bgMusic.volume = 0.55;
+    const tryStartMusic = () => {
+      if (!soundEngine.enabled) return;
+      bgMusic.play().catch(() => {
+        // Browser blocked unmuted autoplay before first gesture — unlock on first tap/click
+        const unlock = () => {
+          if (soundEngine.enabled && bgMusic.paused) {
+            bgMusic.play().catch(() => {});
+          }
+          window.removeEventListener("pointerdown", unlock);
+          window.removeEventListener("touchstart", unlock);
+          window.removeEventListener("keydown", unlock);
+        };
+        window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+        window.addEventListener("touchstart", unlock, { once: true, passive: true });
+        window.addEventListener("keydown", unlock, { once: true });
+      });
+    };
+    tryStartMusic();
+  }
+
+  syncSoundUI(soundEngine.enabled);
 
   soundToggle?.addEventListener("click", () => {
     const next = !soundEngine.enabled;
     soundEngine.setEnabled(next);
-    soundToggle.setAttribute("aria-pressed", String(next));
-    if (soundIcon) soundIcon.textContent = next ? "🔊" : "🔇";
-    if (soundLabel) soundLabel.textContent = next ? "Sound On" : "Sound Off";
+    if (bgMusic) {
+      if (next) {
+        bgMusic.play().catch(() => {});
+      } else {
+        bgMusic.pause();
+      }
+    }
+    syncSoundUI(next);
   });
 
   const progressBar = document.getElementById("scrollProgressBar");
