@@ -914,6 +914,7 @@ class DotPortraitEngine {
     const finishIntro = () => {
       this.animating = false;
       this.timeline = null;
+      window.__visitTracker?.markMilestone("watchedIntro");
       this.introCanvas.classList.add("is-fading");
       setTimeout(() => {
         if (!this.animating) this.introCanvas.hidden = true;
@@ -2265,6 +2266,7 @@ function initFinalSurprise() {
     if (!overlay) return;
     overlay.hidden = false;
     document.body.classList.add("surprise-open");
+    window.__visitTracker?.markMilestone("openedSurprise");
     showEngine.start();
     celebration.burst(95);
     soundEngine.playSurpriseChord();
@@ -2288,6 +2290,9 @@ function initFinalSurprise() {
   toggleDotsBtn?.addEventListener("click", async () => {
     await ensureCardDots();
     whiteDotsActive = !whiteDotsActive;
+    if (!whiteDotsActive) {
+      window.__visitTracker?.markMilestone("viewedOriginalPhoto");
+    }
     document.querySelectorAll(".white-frame__media").forEach((box) => {
       box.classList.toggle("is-dot-mode", whiteDotsActive);
     });
@@ -2316,6 +2321,7 @@ function initFinalSurprise() {
       if (!imgEl || !lightbox || !lightboxImg) return;
       lightboxImg.src = imgEl.getAttribute("data-lightbox-src") || imgEl.src;
       lightbox.hidden = false;
+      window.__visitTracker?.markMilestone("expandedPhoto");
     });
   });
 
@@ -2341,9 +2347,210 @@ function initFinalSurprise() {
 }
 
 /* ==========================================================================
+   LOCALSTORAGE VISIT TRACKER (DEVICE, DURATION & PROPER VIEW MILESTONES)
+   Saves visits in localStorage key: "surprise_visit_logs_v1".
+   Open with ?stats=1 (or press Ctrl+Shift+L) to view recorded visits.
+   ========================================================================== */
+class VisitTracker {
+  constructor() {
+    this.storageKey = "surprise_visit_logs_v1";
+    this.visitId = `v_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    this.activeSeconds = 0;
+    this.lastTick = Date.now();
+    this.record = {
+      id: this.visitId,
+      deviceName: this.detectFallbackDevice(),
+      screen: `${window.screen.width}x${window.screen.height}`,
+      openedAt: new Date().toLocaleString(),
+      openedTimestamp: Date.now(),
+      durationSeconds: 0,
+      durationLabel: "0s",
+      milestones: {
+        watchedIntro: false,
+        scrolledToSurprise: false,
+        openedSurprise: false,
+        viewedOriginalPhoto: false,
+        expandedPhoto: false
+      },
+      viewedAllProperly: false
+    };
+
+    this.save();
+    this.resolveDeviceModel();
+    this.startTimer();
+    this.observeSurpriseSection();
+    this.setupStatsShortcut();
+  }
+
+  detectFallbackDevice() {
+    const ua = navigator.userAgent || "";
+    if (/iPhone/i.test(ua)) return "Apple iPhone (iOS)";
+    if (/iPad/i.test(ua)) return "Apple iPad (iPadOS)";
+    if (/Android/i.test(ua)) {
+      const m = ua.match(/Android[^;]*;\s*([^)]+?)\s*(?:Build|\))/i);
+      return m && m[1] ? `Android (${m[1].trim()})` : "Android Phone";
+    }
+    if (/Windows/i.test(ua)) return "Windows PC";
+    if (/Macintosh|Mac OS/i.test(ua)) return "Apple Mac";
+    return navigator.platform || "Unknown Device";
+  }
+
+  async resolveDeviceModel() {
+    try {
+      if (navigator.userAgentData?.getHighEntropyValues) {
+        const info = await navigator.userAgentData.getHighEntropyValues(["model", "platform"]);
+        if (info.model) {
+          this.record.deviceName = `${info.platform || "Device"} (${info.model})`;
+          this.save();
+        }
+      }
+    } catch {
+      // Fallback already populated
+    }
+  }
+
+  formatDuration(sec) {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
+  }
+
+  readAll() {
+    try {
+      const raw = localStorage.getItem(this.storageKey);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  save() {
+    try {
+      const m = this.record.milestones;
+      this.record.durationSeconds = this.activeSeconds;
+      this.record.durationLabel = this.formatDuration(this.activeSeconds);
+      this.record.viewedAllProperly = Boolean(m.watchedIntro && m.openedSurprise);
+
+      const list = this.readAll();
+      const idx = list.findIndex((item) => item.id === this.visitId);
+      if (idx >= 0) {
+        list[idx] = this.record;
+      } else {
+        list.unshift(this.record);
+      }
+      localStorage.setItem(this.storageKey, JSON.stringify(list.slice(0, 50)));
+    } catch {
+      // Ignore storage quota or private-mode restrictions
+    }
+  }
+
+  markMilestone(name) {
+    if (!Object.prototype.hasOwnProperty.call(this.record.milestones, name)) return;
+    if (this.record.milestones[name]) return;
+    this.record.milestones[name] = true;
+    this.save();
+  }
+
+  observeSurpriseSection() {
+    const surpriseSec = document.getElementById("surprise");
+    if (!surpriseSec) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          this.markMilestone("scrolledToSurprise");
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.3 }
+    );
+    obs.observe(surpriseSec);
+  }
+
+  startTimer() {
+    setInterval(() => {
+      const now = Date.now();
+      if (document.visibilityState === "visible") {
+        this.activeSeconds += Math.max(1, Math.round((now - this.lastTick) / 1000));
+        this.save();
+      }
+      this.lastTick = now;
+    }, 2000);
+
+    document.addEventListener("visibilitychange", () => {
+      const now = Date.now();
+      if (document.visibilityState === "hidden") {
+        this.activeSeconds += Math.max(0, Math.round((now - this.lastTick) / 1000));
+        this.save();
+      }
+      this.lastTick = now;
+    });
+
+    window.addEventListener("pagehide", () => this.save());
+  }
+
+  setupStatsShortcut() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("stats") === "1") {
+      setTimeout(() => this.showStatsModal(), 300);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        this.showStatsModal();
+      }
+    });
+  }
+
+  showStatsModal() {
+    document.getElementById("visitStatsModal")?.remove();
+    const list = this.readAll();
+
+    const modal = document.createElement("div");
+    modal.id = "visitStatsModal";
+    modal.style.cssText =
+      "position:fixed;inset:0;z-index:999;background:rgba(7,9,16,0.9);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:20px;font-family:var(--font-sans);color:#f7f4ef;";
+
+    const rowsHtml = list.length
+      ? list
+          .map(
+            (v) => `
+          <div style="padding:12px 14px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(245,201,139,0.2);margin-bottom:10px;font-size:0.86rem;line-height:1.5;">
+            <div><strong style="color:#f5c98b;">Device:</strong> ${v.deviceName} (${v.screen || "-"})</div>
+            <div><strong style="color:#f5c98b;">Opened:</strong> ${v.openedAt}</div>
+            <div><strong style="color:#f5c98b;">Time Open:</strong> ${v.durationLabel}</div>
+            <div><strong style="color:#f5c98b;">Viewed All Properly:</strong> ${
+              v.viewedAllProperly ? "✅ Yes (Intro + Surprise)" : "⏳ Partial"
+            }</div>
+          </div>`
+          )
+          .join("")
+      : '<p style="opacity:0.75;">No visits recorded in this browser yet.</p>';
+
+    modal.innerHTML = `
+      <div style="width:min(540px,100%);max-height:82vh;overflow:auto;background:#0e1222;border:1px solid rgba(245,201,139,0.35);border-radius:20px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.7);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h3 style="margin:0;font-family:var(--font-serif);color:#fff3e2;">Visit Logs (LocalStorage)</h3>
+          <button type="button" id="closeVisitStatsBtn" style="background:rgba(255,255,255,0.1);border:none;color:#fff;width:32px;height:32px;border-radius:50%;cursor:pointer;">✕</button>
+        </div>
+        ${rowsHtml}
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.querySelector("#closeVisitStatsBtn")?.addEventListener("click", () => modal.remove());
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.remove();
+    });
+  }
+}
+
+/* ==========================================================================
    BOOT APPLICATION
    ========================================================================== */
 document.addEventListener("DOMContentLoaded", () => {
+  window.__visitTracker = new VisitTracker();
+
   applyCustomContent();
   initGlobalChrome();
 
